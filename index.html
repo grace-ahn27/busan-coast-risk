@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>부산 해안 위험지수</title>
+<meta name="theme-color" content="#13497a">
+<meta name="description" content="공공데이터 기반 부산 해안 월파·침수 위험지수 경고 앱">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="해안위험지수">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{
+    --blue:#13497a; --blue-d:#0e3a62; --blue-soft:#eaf3fb; --blue-tint:#dfecf8;
+    --teal:#1b9aaa; --ink:#16263a; --muted:#7c8ca0;
+    --bg:#f1f6fb; --card:#fff; --line:#e4edf5;
+    --s-watch:#2e9e5b; --s-care:#e7b008; --s-alert:#e8731c; --s-danger:#d8362f;
+    --fs-title:24px; --fs-head:18px; --fs-body:17px; --fs-sub:15px; --fs-cap:13px;
+    --fw-reg:450; --fw-md:550; --fw-sb:650; --fw-bold:750;
+    --r:22px; --shadow:0 6px 20px rgba(30,80,140,.12);
+    --head-h:98px; --tab-h:74px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    letter-spacing:-0.01em; background:var(--bg); color:var(--ink);
+    padding-top:calc(var(--head-h) + env(safe-area-inset-top));
+    padding-bottom:calc(var(--tab-h) + env(safe-area-inset-bottom));
+    -webkit-text-size-adjust:100%;
+  }
+
+  /* 헤더 */
+  .app-header{position:fixed;top:0;left:0;right:0;z-index:50;
+    height:calc(var(--head-h)+env(safe-area-inset-top));padding-top:env(safe-area-inset-top);
+    background:linear-gradient(135deg,var(--blue),var(--teal));color:#fff;
+    display:flex;align-items:center;gap:8px;padding-left:12px;padding-right:12px;
+    box-shadow:0 3px 14px rgba(19,73,122,.30)}
+  .head-emblem{height:50px;width:50px;flex:none;display:flex;align-items:center;justify-content:center}
+  .head-emblem img{height:50px;width:auto;filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}
+  .head-school{margin-left:auto;font-size:12.5px;font-weight:var(--fw-sb);white-space:nowrap;opacity:.92}
+  .app-header .titles{position:absolute;left:50%;transform:translateX(-50%);top:env(safe-area-inset-top);bottom:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;max-width:78%}
+  .app-header h1{margin:0;font-size:23px;font-weight:var(--fw-bold);letter-spacing:-.5px}
+  .app-header .loc{font-size:12.5px;opacity:.92;margin-top:3px}
+
+  /* 화면 전환 */
+  .view{display:none;padding:14px;flex-direction:column;gap:14px;animation:fade .2s ease}
+  .view.active{display:flex}
+  @keyframes fade{from{opacity:.4}to{opacity:1}}
+
+  /* 카드 공통 */
+  .card{background:var(--card);border-radius:var(--r);padding:16px 16px 17px;box-shadow:var(--shadow)}
+  .card h2{font-size:var(--fs-sub);font-weight:var(--fw-bold);margin:0 0 3px}
+  .card .hint{font-size:11.5px;color:var(--muted);margin:0 0 13px;line-height:1.5}
+
+  /* 지역 선택 */
+  .region-pick{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:12px 14px;box-shadow:var(--shadow)}
+  .region-pick .pin{font-size:22px}
+  .region-pick select{flex:1;border:none;outline:none;background:none;font-family:inherit;
+    font-size:var(--fs-body);font-weight:var(--fw-bold);color:var(--ink)}
+  .region-pick .ecoef{font-size:11.5px;color:var(--blue);font-weight:var(--fw-sb);background:var(--blue-tint);
+    border-radius:10px;padding:5px 9px;white-space:nowrap}
+
+  /* 게이지 */
+  .gauge{background:var(--card);border-radius:var(--r);padding:22px 18px;text-align:center;box-shadow:var(--shadow);transition:.35s}
+  .gauge .label{font-size:var(--fs-sub);color:var(--muted);font-weight:var(--fw-sb)}
+  .gauge .where{font-size:12px;color:var(--muted);margin-top:2px}
+  .gauge .score{font-size:56px;font-weight:var(--fw-bold);line-height:1.05;margin:2px 0}
+  .gauge .stage{display:inline-block;font-size:var(--fs-sub);font-weight:var(--fw-bold);color:#fff;padding:6px 18px;border-radius:999px}
+  .gauge .msg{font-size:var(--fs-cap);color:var(--muted);margin-top:11px;min-height:18px;line-height:1.5}
+  .bar{height:14px;border-radius:999px;background:var(--blue-tint);margin-top:16px;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;border-radius:999px;transition:width .5s,background .35s}
+  .ticks{display:flex;justify-content:space-between;font-size:10px;color:#9db4c8;margin-top:5px;padding:0 2px}
+
+  /* 프리셋 seg */
+  .seg{display:flex;background:var(--blue-tint);border-radius:14px;padding:4px;gap:4px}
+  .seg button{flex:1;border:none;background:none;border-radius:11px;padding:10px 2px;font-size:12.5px;font-weight:var(--fw-sb);color:var(--muted);cursor:pointer;font-family:inherit;line-height:1.25;transition:.15s}
+  .seg button.on{background:#fff;color:var(--blue);box-shadow:0 2px 6px rgba(0,0,0,.08)}
+
+  /* 입력 필드 */
+  .field{margin-bottom:15px}
+  .field:last-child{margin-bottom:0}
+  .field .top{display:flex;justify-content:space-between;align-items:baseline}
+  .field .top b{font-size:var(--fs-sub);font-weight:var(--fw-sb)}
+  .field .val{font-weight:var(--fw-bold);color:var(--blue);font-size:var(--fs-body)}
+  .field .val small{font-size:12px;color:var(--muted);font-weight:var(--fw-md)}
+  .field .w{font-size:10.5px;color:#9db4c8;font-weight:var(--fw-md);margin-top:2px;display:block}
+  input[type=range]{width:100%;margin-top:9px;accent-color:var(--blue);height:24px}
+  input[type=range]:disabled{accent-color:#aebfce;opacity:.55;cursor:not-allowed}
+  .lockmsg{font-size:11px;color:var(--muted);margin-top:10px;display:none}
+  .lockmsg.show{display:block}
+
+  /* 위험지구/노출유형 */
+  .zone{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .zone:last-child{border-bottom:none}
+  .zone .dot{width:11px;height:11px;border-radius:50%;flex:none}
+  .zone .nm{font-size:var(--fs-sub);font-weight:var(--fw-md);flex:1}
+  .zone .nm small{display:block;font-size:11px;color:var(--muted);font-weight:var(--fw-reg);margin-top:1px}
+  .zone .st{font-size:var(--fs-sub);font-weight:var(--fw-bold)}
+
+  /* 지도 */
+  #map{width:100%;height:300px;border-radius:14px;overflow:hidden;margin-top:2px}
+  .map-legend{display:flex;gap:14px;justify-content:center;font-size:11.5px;color:var(--muted);margin-top:10px}
+  .map-legend span{display:flex;align-items:center;gap:4px}
+  .map-legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .leaflet-popup-content{font-family:inherit;font-size:13px;margin:10px 12px}
+  .leaflet-popup-content b{font-weight:750}
+
+  /* 지역 비교 리스트 */
+  .rank{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+  .rank:last-child{border-bottom:none}
+  .rank .rk{width:24px;text-align:center;font-weight:var(--fw-bold);color:var(--muted);flex:none}
+  .rank .nm{flex:1;min-width:0}
+  .rank .nm b{font-size:var(--fs-sub);font-weight:var(--fw-sb)}
+  .rank .nm small{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+  .rank .rv{text-align:right;flex:none}
+  .rank .rv b{font-size:20px;font-weight:var(--fw-bold)}
+  .rank .rv small{display:block;font-size:11px;font-weight:var(--fw-bold)}
+
+  /* 사례 카드 */
+  .case{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .case:last-child{margin-bottom:0}
+  .case .ch{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .case .ch b{font-size:var(--fs-sub);font-weight:var(--fw-bold)}
+  .case .ch .badge{margin-left:auto;font-size:12px;font-weight:var(--fw-bold);color:#fff;padding:4px 11px;border-radius:999px}
+  .case .obs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+  .case .obs span{font-size:11.5px;background:var(--blue-soft);color:#2c5170;border-radius:9px;padding:4px 9px;font-weight:var(--fw-md)}
+  .case .dmg{font-size:12.5px;color:#46566a;line-height:1.55}
+  .case .vrf{font-size:12px;color:var(--s-watch);font-weight:var(--fw-sb);margin-top:8px}
+
+  /* 정보 탭 */
+  .formula{background:var(--blue-soft);color:#2c5170;border-radius:14px;padding:13px 14px;font-size:12.5px;line-height:1.8;text-align:center}
+  table.tbl{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}
+  table.tbl th,table.tbl td{border:1px solid var(--line);padding:7px 6px;text-align:center}
+  table.tbl th{background:var(--blue-soft);color:#2c5170;font-weight:var(--fw-sb)}
+  table.tbl td.l{text-align:left}
+  .tg{display:inline-block;font-size:11px;font-weight:var(--fw-bold);color:#fff;padding:3px 11px;border-radius:999px;white-space:nowrap}
+  .src{font-size:11.5px;color:#56697d;line-height:1.7}
+  .foot{font-size:11px;color:#9db4c8;text-align:center;padding:2px 8px 8px;line-height:1.65}
+
+  /* 하단 탭 */
+  .tabbar{position:fixed;bottom:0;left:0;right:0;z-index:50;
+    height:calc(var(--tab-h)+env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
+    background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center}
+  .tab{background:none;border:none;flex:1;height:100%;cursor:pointer;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--muted);font-weight:var(--fw-sb);font-family:inherit}
+  .tab .ti{font-size:23px;line-height:1}
+  .tab.active{color:var(--blue)}
+
+  @media (min-width:600px){
+    html{background:#dde6ef;min-height:100%}
+    body{width:430px;margin:0 auto;min-height:100vh;background:var(--bg);box-shadow:0 0 50px rgba(20,40,70,.18);position:relative;overflow-x:hidden}
+    .app-header,.tabbar{left:calc(50% - 215px);right:auto;width:430px}
+  }
+</style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="head-emblem"><img src="icons/emblem_white.png" alt="동래여고 교표"></div>
+    <div class="titles">
+      <h1>부산 해안 위험지수</h1>
+      <div class="loc">📍 월파·침수 위험 경고</div>
+    </div>
+    <div class="head-school">공학일반</div>
+  </header>
+
+  <!-- ===== 홈 ===== -->
+  <section class="view active" id="home">
+    <div class="region-pick">
+      <span class="pin">📍</span>
+      <select id="regionSel"></select>
+      <span class="ecoef" id="ecoefHome">E=1.20</span>
+    </div>
+
+    <div class="gauge" id="gauge">
+      <div class="label">위험지수 R</div>
+      <div class="where" id="where">해운대구 우동 · 마린시티 호안</div>
+      <div class="score" id="score">0</div>
+      <div class="stage" id="stage">관심</div>
+      <div class="msg" id="msg">상황을 입력하거나 과거 태풍 사례를 선택하세요.</div>
+      <div class="bar"><i id="barfill"></i></div>
+      <div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+    </div>
+
+    <div class="card">
+      <h2>입력 방식 선택</h2>
+      <p class="hint">직접 입력하거나, 과거 태풍 관측값을 자동으로 불러올 수 있습니다</p>
+      <div class="seg" id="presets">
+        <button data-p="manual" class="on">직접 입력</button>
+        <button data-p="calm">평상시</button>
+        <button data-p="chaba">태풍 차바<br>2016</button>
+        <button data-p="hinnam">태풍 힌남노<br>2022</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>입력 변수 (4개) — 외력지수 H</h2>
+      <p class="hint">조위·기압강하·풍속 → 총수위(폭풍해일), 파고 → 월파량</p>
+      <div class="field">
+        <div class="top"><b>① 조위 (천문조)</b><span class="val" id="v0">0.50<small> m</small></span></div>
+        <input type="range" id="s0" min="0" max="2" step="0.05" value="0.5">
+        <span class="w">정규화 최대 2.0 m · w₁ = 0.30</span>
+      </div>
+      <div class="field">
+        <div class="top"><b>② 유의파고</b><span class="val" id="v1">0.50<small> m</small></span></div>
+        <input type="range" id="s1" min="0" max="10" step="0.1" value="0.5">
+        <span class="w">정규화 최대 10 m · w₂ = 0.30</span>
+      </div>
+      <div class="field">
+        <div class="top"><b>③ 풍속 (최대순간)</b><span class="val" id="v2">5<small> m/s</small></span></div>
+        <input type="range" id="s2" min="0" max="50" step="1" value="5">
+        <span class="w">정규화 최대 50 m/s · w₃ = 0.20</span>
+      </div>
+      <div class="field">
+        <div class="top"><b>④ 기압강하</b><span class="val" id="v3">0<small> hPa</small></span></div>
+        <input type="range" id="s3" min="0" max="70" step="1" value="0">
+        <span class="w">1013 hPa 기준 강하량 · 최대 70 · w₄ = 0.20</span>
+      </div>
+      <p class="lockmsg" id="lockmsg">🔒 과거 태풍 관측값이 적용된 상태입니다. 값을 바꾸려면 ‘직접 입력’을 선택하세요.</p>
+    </div>
+
+    <div class="card">
+      <h2>노출 유형별 경고</h2>
+      <p class="hint">같은 지역 안에서도 침수에 더 약한 곳을 우선 알립니다</p>
+      <div class="zone"><span class="dot" id="z0d"></span><span class="nm">호안 산책로·해안도로<small>월파 직접 노출</small></span><span class="st" id="z0">—</span></div>
+      <div class="zone"><span class="dot" id="z1d"></span><span class="nm">지하주차장·저지대<small>빗물·해수 유입</small></span><span class="st" id="z1">—</span></div>
+      <div class="zone"><span class="dot" id="z2d"></span><span class="nm">1층 상가·건물 로비<small>상대적 안전</small></span><span class="st" id="z2">—</span></div>
+    </div>
+    <div class="foot">R = H × E × 100 (최대 100) · 아래 ‘정보’ 탭에서 계산 근거 확인</div>
+  </section>
+
+  <!-- ===== 지역 ===== -->
+  <section class="view" id="region">
+    <div class="card">
+      <h2>부산 해안 위험 지도</h2>
+      <p class="hint">현재 외력(H) 기준 · 점 색이 진할수록(빨강) 위험. 점을 누르면 상세</p>
+      <div id="map"></div>
+      <div class="map-legend">
+        <span><i style="background:var(--s-watch)"></i>관심</span>
+        <span><i style="background:var(--s-care)"></i>주의</span>
+        <span><i style="background:var(--s-alert)"></i>경계</span>
+        <span><i style="background:var(--s-danger)"></i>위험</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>지점별 위험지수 비교</h2>
+      <p class="hint" id="regionHint">같은 외력이라도 지역 노출계수 E에 따라 위험도가 달라집니다</p>
+      <div id="rankList"></div>
+    </div>
+    <div class="card">
+      <h2>왜 지역마다 다를까?</h2>
+      <p class="hint" style="margin-bottom:0;line-height:1.7">
+        같은 태풍이 와도 <b>호안 높이·배후 지반고·외해 노출·과거 침수 이력</b>이 다르기 때문입니다.
+        이 차이를 <b>지역 노출계수 E (0.6~1.2)</b>로 반영했습니다. 산정 근거는 ‘정보’ 탭을 보세요.
+      </p>
+    </div>
+  </section>
+
+  <!-- ===== 사례 ===== -->
+  <section class="view" id="case">
+    <div class="card">
+      <h2>평상시·과거 태풍 검증</h2>
+      <p class="hint">평상시 기준값과 과거 태풍 관측값을 넣었을 때, 앱 예측이 실제와 맞는지 확인 (마린시티 호안 기준)</p>
+      <div id="caseList"></div>
+    </div>
+  </section>
+
+  <!-- ===== 정보 ===== -->
+  <section class="view" id="info">
+    <div class="card">
+      <h2>위험지수 계산식</h2>
+      <div class="formula">
+        H = 0.30·조위 + 0.30·파고 + 0.20·풍속 + 0.20·기압강하 <small>(각 0~1 정규화)</small><br>
+        R = min(100, H × E × 100)
+      </div>
+    </div>
+    <div class="card">
+      <h2>지역 노출계수 E 산정 근거</h2>
+      <p class="hint">3개 지표를 각 1~3점으로 평가 → 평균 S → E = 0.6 + 0.3×(S−1)</p>
+      <table class="tbl" id="eTable">
+        <tr><th>지점</th><th>⒜지반고</th><th>⒝침수이력</th><th>⒞외해노출</th><th>E</th></tr>
+      </table>
+      <p class="src" style="margin-top:9px">⒜ 국토정보플랫폼 표고·부산시 침수예상도 · ⒝ 행안부 재해연보·자연재해위험개선지구 · ⒞ 해안 지형·방위<br>점수: 1=낮음/없음/보호, 2=보통/가끔/보통, 3=저지대/상습/직면</p>
+    </div>
+    <div class="card">
+      <h2>위험 단계 기준</h2>
+      <p class="hint">위험지수 R(0~100)을 4단계로 구분</p>
+      <table class="tbl" id="stageTable">
+        <tr><th>단계</th><th>R 범위</th><th>설명</th><th>행동요령</th></tr>
+      </table>
+      <p class="src" style="margin-top:9px">근거: 단계 명칭·개념은 <b>행정안전부 위기경보 4단계(관심·주의·경계·심각)</b>와 <b>기상청 특보(주의보·경보)</b> 체계를 참고했습니다. 구간(25·50·75)은 위험지수 0~100을 4등분한 학생 설계 기준입니다.</p>
+    </div>
+    <div class="card">
+      <h2>데이터 출처</h2>
+      <p class="src">
+        · 기상청 ‘총수위 예측지수’ 개념(조위+폭풍해일+파랑)<br>
+        · EurOtop 월파 매뉴얼 (월파량 ∝ 여유고·파고)<br>
+        · 마린시티 태풍 차바·힌남노 월파/침수 연구<br>
+        · 국토정보플랫폼(V-World), 행안부 재해연보, 부산시 침수예상도
+      </p>
+    </div>
+    <div class="foot">교육용 학생 설계 프로토타입 — 실제 대피는 기상청 공식 특보를 따르세요.</div>
+  </section>
+
+  <!-- 하단 탭 -->
+  <nav class="tabbar">
+    <button class="tab active" data-v="home"><span class="ti">🏠</span>홈</button>
+    <button class="tab" data-v="region"><span class="ti">📍</span>지역</button>
+    <button class="tab" data-v="case"><span class="ti">🌀</span>사례</button>
+    <button class="tab" data-v="info"><span class="ti">ℹ️</span>정보</button>
+  </nav>
+
+<script>
+  const MAX={tide:2.0,wave:10,wind:50,press:70};
+  const W={tide:0.30,wave:0.30,wind:0.20,press:0.20};
+  const REGIONS=[
+    {id:'marine',  gu:'해운대구 우동', sub:'마린시티 호안',   a:3,b:3,c:3, lat:35.1556, lng:129.1430},
+    {id:'millak',  gu:'수영구 민락동', sub:'민락 수변로',     a:3,b:3,c:2, lat:35.1530, lng:129.1280},
+    {id:'songdo',  gu:'서구 암남동',   sub:'송도해수욕장 호안',a:2,b:2,c:3, lat:35.0760, lng:129.0160},
+    {id:'cheong',  gu:'해운대구 중동', sub:'청사포',          a:1,b:2,c:2, lat:35.1620, lng:129.1900},
+  ];
+  REGIONS.forEach(r=>{r.S=(r.a+r.b+r.c)/3; r.E=Math.round((0.6+0.3*(r.S-1))*100)/100;});
+  const PRESET={
+    calm:  {tide:0.5,wave:0.5,wind:5, press:0 },
+    chaba: {tide:1.5,wave:8.0,wind:47,press:56},
+    hinnam:{tide:1.4,wave:9.0,wind:42,press:57},
+  };
+  // 과거 태풍 관측 추정값 (대표값). expect = 실제 피해 수준
+  const CASES=[
+    {name:'평상시',     date:'비교 기준',   tide:0.5,wave:0.5,wind:5, press:0,  expect:'관심',
+      dmg:'바람·파고가 약하고 조위가 평균 수준인 일반적인 날입니다. 모든 위험 판단의 기준선(0점에 가까움)이 됩니다.'},
+    {name:'태풍 차바',  date:'2016.10.05', tide:1.5,wave:8.0,wind:47,press:56, expect:'위험',
+      dmg:'마린시티 호안을 넘은 월파로 해안도로·상가·지하주차장이 침수되고 차량이 잠겼습니다.'},
+    {name:'태풍 마이삭',date:'2020.09.03', tide:1.4,wave:7.5,wind:45,press:50, expect:'위험',
+      dmg:'강풍·높은 파고로 마린시티 호안 월파가 발생해 도로·저지대가 침수되었습니다.'},
+    {name:'태풍 힌남노',date:'2022.09.06', tide:1.4,wave:9.0,wind:42,press:57, expect:'위험',
+      dmg:'강한 폭풍해일과 높은 파고로 마린시티·민락 일대 저지대가 침수되었습니다.'},
+    {name:'태풍 콩레이',date:'2018.10.06', tide:1.1,wave:5.0,wind:30,press:25, expect:'경계',
+      dmg:'부분적인 월파와 해안도로 일부 침수가 있었으나 대규모 피해는 아니었습니다.'},
+  ];
+  function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+  const STAGES=[
+    {min:0, range:'0–24',   name:'관심',color:css('--s-watch'), desc:'평상시 수준으로 특별한 위험이 없는 단계',          act:'기상 정보를 평소처럼 확인',                msg:'평상시 수준입니다.'},
+    {min:25,range:'25–49',  name:'주의',color:css('--s-care'),  desc:'해상 기상이 나빠지기 시작해 해안에 영향을 줄 수 있는 단계', act:'해안 산책로·방파제 접근 자제',          msg:'해안가 접근에 유의하세요.'},
+    {min:50,range:'50–74',  name:'경계',color:css('--s-alert'), desc:'월파·저지대 침수가 발생할 수 있어 사전 대비가 필요한 단계', act:'지하주차장 차량 이동, 저지대 외출 자제', msg:'호안·저지대 침수 가능. 차량 이동 권고.'},
+    {min:75,range:'75–100', name:'위험',color:css('--s-danger'),desc:'월파·침수가 임박했거나 발생 중인 단계',           act:'위험지구 즉시 대피, 해안 접근 금지',     msg:'월파·침수 위험! 위험지구 접근 금지·대피.'},
+  ];
+  const keys=['tide','wave','wind','press'];
+  const s=[0,1,2,3].map(i=>document.getElementById('s'+i));
+  const v=[0,1,2,3].map(i=>document.getElementById('v'+i));
+  const stageOf=x=>{let r=STAGES[0];for(const st of STAGES)if(x>=st.min)r=st;return r;};
+  function Hof(raw){let h=0;keys.forEach(k=>h+=W[k]*Math.min(raw[k]/MAX[k],1));return h;}
+  function Rof(raw,E){return Math.min(100,Math.round(Hof(raw)*E*100));}
+  function curRaw(){return {tide:+s[0].value,wave:+s[1].value,wind:+s[2].value,press:+s[3].value};}
+  function curRegion(){return REGIONS.find(r=>r.id===document.getElementById('regionSel').value);}
+
+  // 지역 셀렉트 채우기
+  const sel=document.getElementById('regionSel');
+  REGIONS.forEach(r=>{const o=document.createElement('option');o.value=r.id;o.textContent=`${r.gu} · ${r.sub}`;sel.appendChild(o);});
+
+  function compute(){
+    const raw=curRaw(), reg=curRegion();
+    v[0].innerHTML=raw.tide.toFixed(2)+'<small> m</small>';
+    v[1].innerHTML=raw.wave.toFixed(2)+'<small> m</small>';
+    v[2].innerHTML=raw.wind+'<small> m/s</small>';
+    v[3].innerHTML=raw.press+'<small> hPa</small>';
+    const score=Rof(raw,reg.E), st=stageOf(score);
+    document.getElementById('ecoefHome').textContent='E='+reg.E.toFixed(2);
+    document.getElementById('where').textContent=`${reg.gu} · ${reg.sub}`;
+    const sc=document.getElementById('score'); sc.textContent=score; sc.style.color=st.color;
+    const se=document.getElementById('stage'); se.textContent=st.name; se.style.background=st.color;
+    document.getElementById('msg').textContent=st.msg;
+    const bf=document.getElementById('barfill'); bf.style.width=score+'%'; bf.style.background=st.color;
+    const off=[8,10,-5];
+    [0,1,2].forEach(z=>{
+      const zs=stageOf(Math.min(100,Math.max(0,score+off[z])));
+      const e=document.getElementById('z'+z); e.textContent=zs.name; e.style.color=zs.color;
+      document.getElementById('z'+z+'d').style.background=zs.color;
+    });
+    renderRank();
+    updateMap();
+  }
+
+  function renderRank(){
+    const raw=curRaw();
+    const rows=REGIONS.map(r=>({r,score:Rof(raw,r.E)})).sort((x,y)=>y.score-x.score);
+    document.getElementById('rankList').innerHTML=rows.map((o,i)=>{
+      const st=stageOf(o.score);
+      return `<div class="rank"><div class="rk">${i+1}</div>
+        <div class="nm"><b>${o.r.gu}</b><small>${o.r.sub} · 노출계수 E=${o.r.E.toFixed(2)}</small></div>
+        <div class="rv"><b style="color:${st.color}">${o.score}</b><small style="color:${st.color}">${st.name}</small></div></div>`;
+    }).join('');
+  }
+
+  function renderCases(){
+    const reg=REGIONS[0]; // 마린시티 호안 기준
+    document.getElementById('caseList').innerHTML=CASES.map(c=>{
+      const raw={tide:c.tide,wave:c.wave,wind:c.wind,press:c.press};
+      const score=Rof(raw,reg.E), st=stageOf(score);
+      const ok=(st.name===c.expect);
+      return `<div class="case">
+        <div class="ch"><b>${c.name}</b><span style="color:var(--muted);font-size:12px">${c.date}</span>
+          <span class="badge" style="background:${st.color}">${score} ${st.name}</span></div>
+        <div class="obs"><span>조위 ${c.tide} m</span><span>파고 ${c.wave} m</span><span>풍속 ${c.wind} m/s</span><span>기압강하 ${c.press} hPa</span></div>
+        <div class="dmg">${c.dmg}</div>
+        <div class="vrf" style="color:${ok?'var(--s-watch)':'var(--s-alert)'}">${ok?`✓ 앱 예측 ‘${st.name}’ = 실제 상황과 일치`:`△ 예측 ‘${st.name}’ vs 실제 ‘${c.expect}’ — 재검토 필요`}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderInfo(){
+    const t=document.getElementById('eTable');
+    REGIONS.forEach(r=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td class="l">${r.gu}<br><span style="color:var(--muted);font-size:11px">${r.sub}</span></td>
+        <td>${r.a}</td><td>${r.b}</td><td>${r.c}</td><td><b style="color:var(--blue)">${r.E.toFixed(2)}</b></td>`;
+      t.appendChild(tr);
+    });
+    document.getElementById('stageTable').insertAdjacentHTML('beforeend', STAGES.map(st=>
+      `<tr><td><span class="tg" style="background:${st.color}">${st.name}</span></td>
+       <td>${st.range}</td><td class="l">${st.desc}</td><td class="l">${st.act}</td></tr>`).join(''));
+  }
+
+  // 지도
+  let map=null, markers=[];
+  function setActive(id){
+    document.querySelectorAll('#presets button').forEach(x=>x.classList.toggle('on',x.dataset.p===id));
+    const locked=(id!=='manual');
+    s.forEach(el=>el.disabled=locked);
+    document.getElementById('lockmsg').classList.toggle('show',locked);
+  }
+  function initMap(){
+    if(map) return;
+    map=L.map('map',{scrollWheelZoom:false}).setView([35.12,129.08],11);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+      maxZoom:18, attribution:'© OpenStreetMap'}).addTo(map);
+    REGIONS.forEach((r,i)=>{
+      const m=L.circleMarker([r.lat,r.lng],{radius:11,weight:2,color:'#fff',fillOpacity:.9}).addTo(map);
+      markers[i]=m;
+    });
+    updateMap();
+  }
+  function updateMap(){
+    if(!map) return;
+    const raw=curRaw();
+    REGIONS.forEach((r,i)=>{
+      const score=Rof(raw,r.E), st=stageOf(score);
+      markers[i].setStyle({fillColor:st.color});
+      markers[i].bindPopup(`<b>${r.gu}</b><br>${r.sub}<br>위험지수 <b style="color:${st.color}">${score} (${st.name})</b><br>노출계수 E=${r.E.toFixed(2)}`);
+    });
+  }
+
+  // 이벤트
+  s.forEach(el=>el.addEventListener('input',()=>{setActive('manual');compute();}));
+  sel.addEventListener('change',compute);
+  document.querySelectorAll('#presets button').forEach(b=>b.addEventListener('click',()=>{
+    const id=b.dataset.p;
+    if(id!=='manual'){const p=PRESET[id];s[0].value=p.tide;s[1].value=p.wave;s[2].value=p.wind;s[3].value=p.press;}
+    setActive(id); compute();
+  }));
+  document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById(t.dataset.v).classList.add('active');
+    if(t.dataset.v==='region'){initMap(); setTimeout(()=>map&&map.invalidateSize(),60);}
+  }));
+
+  renderCases(); renderInfo(); setActive('manual'); compute();
+
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  }
+</script>
+</body>
+</html>

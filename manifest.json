@@ -1,0 +1,16 @@
+{
+  "name": "부산 해안 위험지수",
+  "short_name": "해안위험지수",
+  "description": "공공데이터 기반 부산 해안 월파·침수 위험지수 경고 (고등학교 공학설계 프로토타입)",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f6fb",
+  "theme_color": "#13497a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
