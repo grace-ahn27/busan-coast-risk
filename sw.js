@@ -1,4 +1,4 @@
-const CACHE = 'coast-risk-v1';
+const CACHE = 'coast-risk-v2';
 const ASSETS = [
   './',
   './index.html',

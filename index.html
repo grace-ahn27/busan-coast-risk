@@ -190,8 +190,8 @@
     </div>
 
     <div class="card">
-      <h2>입력 방식 선택</h2>
-      <p class="hint">직접 입력하거나, 과거 태풍 관측값을 자동으로 불러올 수 있습니다</p>
+      <h2>상황 입력 (시나리오)</h2>
+      <p class="hint">실제 운영 시엔 공공 API로 4변수를 자동 수집합니다. 이 프로토타입은 값을 직접 넣어(시나리오) 위험지수가 어떻게 변하는지 살펴봅니다. (출처·자동수집 설계는 ‘정보’ 탭)</p>
       <div class="seg" id="presets">
         <button data-p="manual" class="on">직접 입력</button>
         <button data-p="calm">평상시</button>
@@ -275,10 +275,20 @@
   <!-- ===== 정보 ===== -->
   <section class="view" id="info">
     <div class="card">
+      <h2>이 지수에 대하여</h2>
+      <p class="hint" style="margin-bottom:0;line-height:1.7">
+        ‘위험지수’는 공식 표준 용어가 아니라, 재난학의 표준 틀
+        <b>위험도 = 위해성(Hazard) × 노출·취약성(Exposure·Vulnerability)</b>에 따라
+        <b>학생이 직접 설계</b>한 지수입니다. 기상청 <b>총수위 예측지수</b>·국제 <b>연안취약성지수(CVI)</b> 개념을
+        고등학생 수준으로 단순화했습니다. (한계: 풍속·파고·기압강하는 태풍 때 함께 커져 서로 상관 →
+        인과모델이 아닌 ‘심각도 점수’입니다.)
+      </p>
+    </div>
+    <div class="card">
       <h2>위험지수 계산식</h2>
       <div class="formula">
-        H = 0.30·조위 + 0.30·파고 + 0.20·풍속 + 0.20·기압강하 <small>(각 0~1 정규화)</small><br>
-        R = min(100, H × E × 100)
+        H(위해성) = 0.30·조위 + 0.30·파고 + 0.20·풍속 + 0.20·기압강하 <small>(각 0~1 정규화)</small><br>
+        R = min(100, H × E × 100) &nbsp; <small>(E = 노출·취약성 계수)</small>
       </div>
     </div>
     <div class="card">
@@ -295,16 +305,19 @@
       <table class="tbl" id="stageTable">
         <tr><th>단계</th><th>R 범위</th><th>설명</th><th>행동요령</th></tr>
       </table>
-      <p class="src" style="margin-top:9px">근거: 단계 명칭·개념은 <b>행정안전부 위기경보 4단계(관심·주의·경계·심각)</b>와 <b>기상청 특보(주의보·경보)</b> 체계를 참고했습니다. 구간(25·50·75)은 위험지수 0~100을 4등분한 학생 설계 기준입니다.</p>
+      <p class="src" style="margin-top:9px">근거: 단계 <b>명칭</b>은 행정안전부 위기경보 4단계(관심·주의·경계·심각)·기상청 특보 차용. 단계 <b>경계값</b>은 ① <b>과거 사례 보정</b>(평상시→관심, 콩레이[부분피해]→경계, 차바·마이삭·힌남노[대규모 침수]→위험에 맞도록) + ② <b>허용 월파량 0.01 ㎥/m·s</b>(설계 한계) 초과를 ‘위험’의 의미로 연계해 설정. <i>한계: 태풍 표본이 적어 통계적으로 도출한 값은 아님.</i></p>
     </div>
     <div class="card">
-      <h2>데이터 출처</h2>
-      <p class="src">
-        · 기상청 ‘총수위 예측지수’ 개념(조위+폭풍해일+파랑)<br>
-        · EurOtop 월파 매뉴얼 (월파량 ∝ 여유고·파고)<br>
-        · 마린시티 태풍 차바·힌남노 월파/침수 연구<br>
-        · 국토정보플랫폼(V-World), 행안부 재해연보, 부산시 침수예상도
-      </p>
+      <h2>데이터 출처 · 자동수집 설계</h2>
+      <p class="hint">실제 운영 시 아래 공공 OpenAPI를 자동 수집해 산정. 본 프로토타입은 같은 출처에서 <b>수동 조회</b>한 값을 입력.</p>
+      <table class="tbl" id="srcTable">
+        <tr><th>변수</th><th>조회처(공공)</th></tr>
+        <tr><td>조위</td><td class="l">국립해양조사원 바다누리 (khoa.go.kr/oceangrid)</td></tr>
+        <tr><td>유의파고</td><td class="l">기상청 해양기상부이 (data.kma.go.kr)</td></tr>
+        <tr><td>풍속</td><td class="l">기상청 부이·종관관측 ASOS</td></tr>
+        <tr><td>기압강하</td><td class="l">기상청 해면기압 (1013 − 현재값)</td></tr>
+      </table>
+      <p class="src" style="margin-top:9px">설계 근거: 기상청 ‘총수위 예측지수’·EurOtop 월파 매뉴얼·연안취약성지수(CVI)·마린시티 태풍 차바/힌남노 침수 연구·국토정보플랫폼·행안부 재해연보·부산시 침수예상도</p>
     </div>
     <div class="foot">교육용 학생 설계 프로토타입 — 실제 대피는 기상청 공식 특보를 따르세요.</div>
   </section>
